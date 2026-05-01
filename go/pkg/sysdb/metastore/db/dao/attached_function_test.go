@@ -64,6 +64,7 @@ func (suite *AttachedFunctionDbTestSuite) TestAttachedFunctionDb_Insert() {
 		DatabaseID:              "db1",
 		MinRecordsForInvocation: 100,
 		IsReady:                 true,
+		IsAsync:                 false,
 	}
 
 	err := suite.Db.Insert(attachedFunction)
@@ -96,6 +97,7 @@ func (suite *AttachedFunctionDbTestSuite) TestAttachedFunctionDb_Insert_Duplicat
 		DatabaseID:              "db1",
 		MinRecordsForInvocation: 100,
 		IsReady:                 true,
+		IsAsync:                 false,
 	}
 
 	err := suite.Db.Insert(attachedFunction1)
@@ -116,6 +118,7 @@ func (suite *AttachedFunctionDbTestSuite) TestAttachedFunctionDb_Insert_Duplicat
 		DatabaseID:              "db1",
 		MinRecordsForInvocation: 100,
 		IsReady:                 true,
+		IsAsync:                 false,
 	}
 
 	err = suite.Db.Insert(attachedFunction2)
@@ -142,6 +145,7 @@ func (suite *AttachedFunctionDbTestSuite) TestAttachedFunctionDb_GetByName() {
 		DatabaseID:              "db1",
 		MinRecordsForInvocation: 100,
 		IsReady:                 true,
+		IsAsync:                 false,
 	}
 
 	err := suite.Db.Insert(attachedFunction)
@@ -178,6 +182,7 @@ func (suite *AttachedFunctionDbTestSuite) TestAttachedFunctionDb_GetByName_NotRe
 		DatabaseID:              "db1",
 		MinRecordsForInvocation: 100,
 		IsReady:                 false,
+		IsAsync:                 false,
 	}
 
 	err := suite.Db.Insert(attachedFunction)
@@ -219,6 +224,7 @@ func (suite *AttachedFunctionDbTestSuite) TestAttachedFunctionDb_GetByName_Ignor
 		DatabaseID:              "db1",
 		MinRecordsForInvocation: 100,
 		IsReady:                 true,
+		IsAsync:                 false,
 	}
 
 	err := suite.Db.Insert(attachedFunction)
@@ -255,6 +261,7 @@ func (suite *AttachedFunctionDbTestSuite) TestAttachedFunctionDb_SoftDelete() {
 		DatabaseID:              "db1",
 		MinRecordsForInvocation: 100,
 		IsReady:                 true,
+		IsAsync:                 false,
 	}
 
 	err := suite.Db.Insert(attachedFunction)
@@ -360,6 +367,7 @@ func (suite *AttachedFunctionDbTestSuite) TestAttachedFunctionDb_GetByID() {
 		DatabaseID:              "db1",
 		MinRecordsForInvocation: 100,
 		IsReady:                 true,
+		IsAsync:                 false,
 	}
 
 	err := suite.Db.Insert(attachedFunction)
@@ -391,6 +399,7 @@ func (suite *AttachedFunctionDbTestSuite) TestAttachedFunctionDb_GetByID_NoReady
 		DatabaseID:              "db1",
 		MinRecordsForInvocation: 100,
 		IsReady:                 false,
+		IsAsync:                 false,
 	}
 
 	err := suite.Db.Insert(attachedFunction)
@@ -425,6 +434,7 @@ func (suite *AttachedFunctionDbTestSuite) TestAttachedFunctionDb_GetByID_Ignores
 		DatabaseID:              "db1",
 		MinRecordsForInvocation: 100,
 		IsReady:                 true,
+		IsAsync:                 false,
 	}
 
 	err := suite.Db.Insert(attachedFunction)
