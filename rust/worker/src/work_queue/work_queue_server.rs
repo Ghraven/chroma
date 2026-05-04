@@ -2,11 +2,7 @@ use crate::work_queue::work_queue_manager::{
     FinishWorkMessage, GetWorkMessage, PushWorkMessage, WorkQueueManager,
 };
 use chroma_system::ComponentHandle;
-<<<<<<< HEAD
 use chroma_types::chroma_proto::{
-=======
-use chroma_types::{
->>>>>>> 42fd41136 (fix: Align error handling with Chroma patterns)
     work_queue_service_server::{WorkQueueService, WorkQueueServiceServer},
     FinishWorkRequest, GetWorkRequest, GetWorkResponse, PushWorkRequest, WorkItemResult,
 };

@@ -12,13 +12,13 @@ pub struct WorkQueueClient {
 
 impl WorkQueueClient {
     pub async fn new(endpoint: String) -> Result<Self, Box<dyn ChromaError>> {
-        let client = WorkQueueServiceClient::connect(endpoint)
-            .await
-            .map_err(|e| {
+        let client = WorkQueueServiceClient::connect(endpoint).await.map_err(
+            |e: tonic::transport::Error| {
                 let err: Box<dyn ChromaError> =
                     Box::new(WorkQueueClientError::ConnectionError(e.to_string()));
                 err
-            })?;
+            },
+        )?;
 
         Ok(Self { client })
     }
@@ -35,11 +35,14 @@ impl WorkQueueClient {
             completion_offset,
         });
 
-        self.client.push_work(request).await.map_err(|e| {
-            let err: Box<dyn ChromaError> =
-                Box::new(WorkQueueClientError::RequestError(e.to_string()));
-            err
-        })?;
+        self.client
+            .push_work(request)
+            .await
+            .map_err(|e: tonic::Status| {
+                let err: Box<dyn ChromaError> =
+                    Box::new(WorkQueueClientError::RequestError(e.to_string()));
+                err
+            })?;
 
         Ok(())
     }
@@ -56,11 +59,14 @@ impl WorkQueueClient {
             completion_offset,
         });
 
-        self.client.finish_work(request).await.map_err(|e| {
-            let err: Box<dyn ChromaError> =
-                Box::new(WorkQueueClientError::RequestError(e.to_string()));
-            err
-        })?;
+        self.client
+            .finish_work(request)
+            .await
+            .map_err(|e: tonic::Status| {
+                let err: Box<dyn ChromaError> =
+                    Box::new(WorkQueueClientError::RequestError(e.to_string()));
+                err
+            })?;
 
         Ok(())
     }
@@ -72,11 +78,15 @@ impl WorkQueueClient {
     ) -> Result<GetWorkResponse, Box<dyn ChromaError>> {
         let request = Request::new(GetWorkRequest { shard_id, limit });
 
-        let response = self.client.get_work(request).await.map_err(|e| {
-            let err: Box<dyn ChromaError> =
-                Box::new(WorkQueueClientError::RequestError(e.to_string()));
-            err
-        })?;
+        let response = self
+            .client
+            .get_work(request)
+            .await
+            .map_err(|e: tonic::Status| {
+                let err: Box<dyn ChromaError> =
+                    Box::new(WorkQueueClientError::RequestError(e.to_string()));
+                err
+            })?;
 
         Ok(response.into_inner())
     }

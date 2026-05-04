@@ -146,8 +146,8 @@ impl QueueState {
                 })?;
 
                 let record = WorkQueueRecord {
-                    fn_id: fn_id.clone(),
-                    input_coll_id: input_coll_id.clone(),
+                    fn_id,
+                    input_coll_id,
                     completion_offset: offsets.value(i),
                     insertion_order: orders.value(i),
                 };

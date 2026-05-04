@@ -6,7 +6,6 @@ use chroma_memberlist::memberlist_provider::Memberlist;
 use chroma_storage::{ETag, GetOptions, PutMode, PutOptions, Storage};
 use chroma_system::{Component, ComponentContext, ComponentRuntime, Handler};
 use chroma_types::{AttachedFunctionUuid, CollectionUuid};
-use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 use tracing::{error, info};
 
@@ -34,9 +33,6 @@ pub struct GetWorkMessage {
     pub response_tx: oneshot::Sender<Result<Vec<WorkQueueRecord>, WorkQueueError>>,
 }
 
-#[derive(Debug)]
-pub struct PeriodicPersistMessage;
-
 // Component implementation
 #[derive(Debug)]
 pub struct WorkQueueManager {
@@ -44,8 +40,6 @@ pub struct WorkQueueManager {
     storage: Storage,
     storage_path: String,
     sysdb: Option<chroma_sysdb::SysDb>,
-    last_persist: Instant,
-    operations_since_persist: u64,
     config: crate::work_queue::config::WorkQueueConfig,
 }
 
@@ -56,17 +50,19 @@ impl WorkQueueManager {
             storage,
             storage_path: config.storage_path.clone(),
             sysdb: None, // TODO: inject when sysdb integration ready
-            last_persist: Instant::now(),
-            operations_since_persist: 0,
             config,
         }
     }
 
     async fn load_state(&mut self) -> Result<(), WorkQueueError> {
-        match self.storage.get_bytes(&self.storage_path).await {
+        match self
+            .storage
+            .get_with_e_tag(&self.storage_path, GetOptions::default())
+            .await
+        {
             Ok((bytes, etag)) => {
                 self.state = QueueState::from_parquet_bytes(&bytes)?;
-                self.state.current_etag = Some(etag);
+                self.state.current_etag = etag.map(|e| e.0);
                 info!(
                     "Loaded work queue state with {} items",
                     self.state.pending_work.len()
@@ -96,15 +92,19 @@ impl WorkQueueManager {
 
         match self
             .storage
-            .put_bytes_with_etag(
-                &self.storage_path,
-                bytes,
-                self.state.current_etag.as_deref(),
-            )
+            .put_bytes(&self.storage_path, bytes, put_options)
             .await
         {
-            Ok(new_etag) => {
-                self.state.current_etag = Some(new_etag);
+            Ok(Some(new_etag)) => {
+                self.state.current_etag = Some(new_etag.0);
+                self.state.dirty = false;
+                self.operations_since_persist = 0;
+                self.last_persist = Instant::now();
+                info!("Persisted work queue state");
+                Ok(())
+            }
+            Ok(None) => {
+                // No etag returned
                 self.state.dirty = false;
                 self.operations_since_persist = 0;
                 self.last_persist = Instant::now();
@@ -117,21 +117,6 @@ impl WorkQueueManager {
             }
             Err(e) => Err(WorkQueueError::Storage(e.to_string())),
         }
-    }
-
-    fn should_persist(&self) -> bool {
-        if !self.state.dirty {
-            return false;
-        }
-
-        let time_elapsed = self.last_persist.elapsed()
-            > Duration::from_secs(self.config.persistence.time_threshold_seconds);
-        let ops_exceeded =
-            self.operations_since_persist >= self.config.persistence.operation_threshold;
-        let memory_exceeded =
-            self.state.pending_work.len() >= self.config.persistence.memory_threshold;
-
-        time_elapsed || ops_exceeded || memory_exceeded
     }
 
     // STUB: Will call sysdb's TryFinishAsyncAttachedFunctionInvocation
@@ -184,7 +169,7 @@ impl Component for WorkQueueManager {
         ComponentRuntime::Inherit
     }
 
-    async fn on_start(&mut self, ctx: &ComponentContext<Self>) -> () {
+    async fn on_start(&mut self, _ctx: &ComponentContext<Self>) -> () {
         info!("Starting WorkQueueManager");
 
         // Load existing state
@@ -192,14 +177,6 @@ impl Component for WorkQueueManager {
             error!("Failed to load work queue state: {}", e);
             panic!("Cannot start without valid state");
         }
-
-        // Schedule periodic persistence
-        ctx.scheduler.schedule(
-            PeriodicPersistMessage,
-            Duration::from_secs(self.config.persistence.time_threshold_seconds),
-            ctx,
-            || None,
-        );
     }
 
     async fn on_stop(&mut self) -> Result<(), Box<dyn ChromaError>> {
@@ -221,7 +198,7 @@ impl Handler<PushWorkMessage> for WorkQueueManager {
     type Result = ();
 
     async fn handle(&mut self, msg: PushWorkMessage, _ctx: &ComponentContext<WorkQueueManager>) {
-        let key = (msg.fn_id.clone(), msg.input_coll_id.clone());
+        let key = (msg.fn_id, msg.input_coll_id);
 
         // Check dedup
         if let Some(&existing_offset) = self.state.dedup_index.get(&key) {
@@ -248,11 +225,12 @@ impl Handler<PushWorkMessage> for WorkQueueManager {
         self.state.dedup_index.insert(key, msg.completion_offset);
         self.state.pending_work.push_back(record);
         self.state.dirty = true;
-        self.operations_since_persist += 1;
 
-        // Check if persist needed
-        if self.should_persist() {
-            let _ = self.persist().await;
+        // Always persist to ensure durability before returning success
+        if let Err(e) = self.persist().await {
+            error!("Failed to persist after pushing work: {}", e);
+            let _ = msg.response_tx.send(Err(e));
+            return;
         }
 
         let _ = msg.response_tx.send(Ok(()));
@@ -271,10 +249,8 @@ impl Handler<FinishWorkMessage> for WorkQueueManager {
 
         match finish_result {
             FinishResult::Success => {
-                let key = (msg.fn_id.clone(), msg.input_coll_id.clone());
-                self.state
-                    .completed_work
-                    .insert(key.clone(), msg.completion_offset);
+                let key = (msg.fn_id, msg.input_coll_id);
+                self.state.completed_work.insert(key, msg.completion_offset);
 
                 // Remove completed items
                 self.state.pending_work.retain(|r| {
@@ -299,17 +275,18 @@ impl Handler<FinishWorkMessage> for WorkQueueManager {
                 }
 
                 self.state.dirty = true;
-                self.operations_since_persist += 1;
+
+                // Always persist to ensure durability before returning success
+                if let Err(e) = self.persist().await {
+                    error!("Failed to persist after finishing work: {}", e);
+                    let _ = msg.response_tx.send(Err(e));
+                    return;
+                }
             }
             FinishResult::NeedsRepair => {
                 // STUB: Handle repair
                 self.handle_repair_stub(&msg.fn_id).await;
             }
-        }
-
-        // Check if persist needed
-        if self.should_persist() {
-            let _ = self.persist().await;
         }
 
         let _ = msg.response_tx.send(Ok(()));
@@ -347,23 +324,6 @@ impl Handler<GetWorkMessage> for WorkQueueManager {
         } else {
             let result: Vec<_> = items.into_iter().take(msg.limit).collect();
             let _ = msg.response_tx.send(Ok(result));
-        }
-    }
-}
-
-#[async_trait]
-impl Handler<PeriodicPersistMessage> for WorkQueueManager {
-    type Result = ();
-
-    async fn handle(
-        &mut self,
-        _msg: PeriodicPersistMessage,
-        _ctx: &ComponentContext<WorkQueueManager>,
-    ) {
-        if self.state.dirty {
-            if let Err(e) = self.persist().await {
-                error!("Periodic persist failed: {}", e);
-            }
         }
     }
 }
