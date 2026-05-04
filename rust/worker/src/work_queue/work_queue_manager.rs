@@ -2,8 +2,8 @@ use crate::work_queue::state::QueueState;
 use crate::work_queue::types::{FinishResult, WorkQueueError, WorkQueueRecord};
 use async_trait::async_trait;
 use chroma_error::ChromaError;
-use chroma_storage::Storage;
-use chroma_system::{Component, ComponentContext, ComponentRuntime, Handler, System};
+use chroma_storage::{ETag, GetOptions, PutMode, PutOptions, Storage};
+use chroma_system::{Component, ComponentContext, ComponentRuntime, Handler};
 use chroma_types::{AttachedFunctionUuid, CollectionUuid};
 use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
@@ -72,7 +72,7 @@ impl WorkQueueManager {
                 );
                 Ok(())
             }
-            Err(e) if e.to_string().contains("not found") => {
+            Err(chroma_storage::StorageError::NotFound { .. }) => {
                 info!("No existing work queue state found, starting fresh");
                 Ok(())
             }
@@ -86,6 +86,12 @@ impl WorkQueueManager {
         }
 
         let bytes = self.state.to_parquet_bytes()?;
+
+        let put_options = if let Some(etag) = &self.state.current_etag {
+            PutOptions::default().with_mode(PutMode::IfMatch(ETag(etag.clone())))
+        } else {
+            PutOptions::default()
+        };
 
         match self
             .storage
