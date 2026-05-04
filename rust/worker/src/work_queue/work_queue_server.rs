@@ -2,7 +2,11 @@ use crate::work_queue::work_queue_manager::{
     FinishWorkMessage, GetWorkMessage, PushWorkMessage, WorkQueueManager,
 };
 use chroma_system::ComponentHandle;
+<<<<<<< HEAD
 use chroma_types::chroma_proto::{
+=======
+use chroma_types::{
+>>>>>>> 42fd41136 (fix: Align error handling with Chroma patterns)
     work_queue_service_server::{WorkQueueService, WorkQueueServiceServer},
     FinishWorkRequest, GetWorkRequest, GetWorkResponse, PushWorkRequest, WorkItemResult,
 };
@@ -51,7 +55,7 @@ impl WorkQueueService for WorkQueueServer {
         response_rx
             .await
             .map_err(|e| Status::internal(format!("Failed to receive response: {}", e)))?
-            .map_err(|e| Status::internal(format!("Operation failed: {}", e)))?;
+            .map_err(|e: crate::work_queue::WorkQueueError| e)?;
 
         Ok(Response::new(()))
     }
@@ -84,7 +88,7 @@ impl WorkQueueService for WorkQueueServer {
         response_rx
             .await
             .map_err(|e| Status::internal(format!("Failed to receive response: {}", e)))?
-            .map_err(|e| Status::internal(format!("Operation failed: {}", e)))?;
+            .map_err(|e: crate::work_queue::WorkQueueError| e)?;
 
         Ok(Response::new(()))
     }
@@ -111,7 +115,7 @@ impl WorkQueueService for WorkQueueServer {
         let items = response_rx
             .await
             .map_err(|e| Status::internal(format!("Failed to receive response: {}", e)))?
-            .map_err(|e| Status::internal(format!("Operation failed: {}", e)))?;
+            .map_err(|e: crate::work_queue::WorkQueueError| e)?;
 
         let results: Vec<WorkItemResult> = items
             .into_iter()
