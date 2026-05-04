@@ -2,6 +2,7 @@ use crate::work_queue::state::QueueState;
 use crate::work_queue::types::{FinishResult, WorkQueueError, WorkQueueRecord};
 use async_trait::async_trait;
 use chroma_error::ChromaError;
+use chroma_memberlist::memberlist_provider::Memberlist;
 use chroma_storage::{ETag, GetOptions, PutMode, PutOptions, Storage};
 use chroma_system::{Component, ComponentContext, ComponentRuntime, Handler};
 use chroma_types::{AttachedFunctionUuid, CollectionUuid};
@@ -364,5 +365,15 @@ impl Handler<PeriodicPersistMessage> for WorkQueueManager {
                 error!("Periodic persist failed: {}", e);
             }
         }
+    }
+}
+
+#[async_trait]
+impl Handler<Memberlist> for WorkQueueManager {
+    type Result = ();
+
+    async fn handle(&mut self, message: Memberlist, _ctx: &ComponentContext<WorkQueueManager>) {
+        info!("Received memberlist update with {} members", message.len());
+        self.set_memberlist(message);
     }
 }
