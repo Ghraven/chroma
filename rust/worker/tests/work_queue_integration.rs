@@ -1,20 +1,22 @@
 #[cfg(test)]
 mod work_queue_integration_tests {
     use chroma_storage::Storage;
-    use chroma_types::{AttachedFunctionUuid, CollectionUuid};
-    use std::time::Duration;
-    use tokio::time::sleep;
     use uuid::Uuid;
     use worker::work_queue::{
         config::{PersistenceConfig, WorkQueueConfig},
+        state::QueueState,
+        types::WorkQueueRecord,
         WorkQueueManager,
     };
 
     #[tokio::test]
     async fn test_work_queue_persistence() {
-        let storage = Storage::for_test();
+        let tmp_dir = tempfile::tempdir().unwrap();
+        let storage = Storage::Local(chroma_storage::local::LocalStorage::new(
+            tmp_dir.path().to_str().unwrap(),
+        ));
         let storage_path = format!("test-work-queue-{}.parquet", Uuid::new_v4());
-        
+
         let config = WorkQueueConfig {
             enabled: true,
             storage_path: storage_path.clone(),
@@ -29,33 +31,32 @@ mod work_queue_integration_tests {
 
         // Create manager and verify persistence
         {
-            let _manager = WorkQueueManager::new(
-                storage.clone(),
-                config.clone(),
-                "test-shard-1".to_string(),
-            );
+            let _manager =
+                WorkQueueManager::new(storage.clone(), config.clone(), "test-shard-1".to_string());
             // Manager will persist on drop
         }
 
         // Create new manager and verify it loads state
         {
-            let _manager = WorkQueueManager::new(
-                storage.clone(),
-                config.clone(),
-                "test-shard-1".to_string(),
-            );
+            let _manager =
+                WorkQueueManager::new(storage.clone(), config.clone(), "test-shard-1".to_string());
             // Should load previous state
         }
 
         // Cleanup
-        let _ = storage.delete(&storage_path).await;
+        let _ = storage
+            .delete(&storage_path, chroma_storage::DeleteOptions::default())
+            .await;
     }
 
     #[tokio::test]
     async fn test_work_queue_etag_conflict() {
-        let storage = Storage::for_test();
+        let tmp_dir = tempfile::tempdir().unwrap();
+        let storage = Storage::Local(chroma_storage::local::LocalStorage::new(
+            tmp_dir.path().to_str().unwrap(),
+        ));
         let storage_path = format!("test-work-queue-conflict-{}.parquet", Uuid::new_v4());
-        
+
         let config = WorkQueueConfig {
             enabled: true,
             storage_path: storage_path.clone(),
@@ -69,22 +70,18 @@ mod work_queue_integration_tests {
         };
 
         // Create two managers pointing to same storage
-        let _manager1 = WorkQueueManager::new(
-            storage.clone(),
-            config.clone(),
-            "test-shard-1".to_string(),
-        );
+        let _manager1 =
+            WorkQueueManager::new(storage.clone(), config.clone(), "test-shard-1".to_string());
 
-        let _manager2 = WorkQueueManager::new(
-            storage.clone(),
-            config.clone(),
-            "test-shard-2".to_string(),
-        );
+        let _manager2 =
+            WorkQueueManager::new(storage.clone(), config.clone(), "test-shard-2".to_string());
 
         // Both managers should detect conflict when persisting
         // This test demonstrates split-brain protection
 
         // Cleanup
-        let _ = storage.delete(&storage_path).await;
+        let _ = storage
+            .delete(&storage_path, chroma_storage::DeleteOptions::default())
+            .await;
     }
 }

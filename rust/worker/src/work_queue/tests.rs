@@ -3,13 +3,17 @@ mod tests {
     use super::super::*;
     use crate::work_queue::state::QueueState;
     use crate::work_queue::types::WorkQueueRecord;
+    use crate::work_queue::work_queue_manager::{PushWorkMessage, WorkQueueManager};
     use chroma_storage::Storage;
     use chroma_types::{AttachedFunctionUuid, CollectionUuid};
     use uuid::Uuid;
 
     #[tokio::test]
     async fn test_work_queue_basic_operations() {
-        let storage = Storage::for_test();
+        let tmp_dir = tempfile::tempdir().unwrap();
+        let storage = Storage::Local(chroma_storage::local::LocalStorage::new(
+            tmp_dir.path().to_str().unwrap(),
+        ));
         let config = config::WorkQueueConfig::default();
         let my_shard_id = "test-shard-1".to_string();
 
