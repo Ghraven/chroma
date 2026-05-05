@@ -68,6 +68,18 @@ compactionService:
     mountPath: '/cache/'
     additionalVolumes: []
   replicaCount: 1
+  configuration: |
+    compaction_service:
+      my_port: 50051
+    work_queue:
+      enabled: false
+      storage_path: "s3://chroma/work-queue/queue.parquet"
+      persistence:
+        time_threshold_seconds: 30
+        operation_threshold: 100
+        memory_threshold: 10000
+      use_sysdb_filtering: false
+      grpc_port: 50054
 sysdbMigration:
   image:
     repository: 'sysdb-migration'
