@@ -61,6 +61,43 @@ workQueueService:
       cpu: 100m
     requests:
       cpu: 100m
+  configuration: |
+    compaction_service:
+      my_port: 50051
+      my_member_id: work-queue-service-0
+      memberlist_provider:
+        type: CustomResource
+        cr_namespace: chroma
+        cr_kube_namespace: chroma
+        kube_namespace: chroma
+      dispatcher:
+        num_worker_threads: 1
+      storage:
+        type: S3
+        s3:
+          bucket: chroma
+          endpoint: "http://minio.chroma.svc.cluster.local:9000"
+          credentials:
+            access_key_id: "minio"
+            secret_access_key: "minio123"
+          connect_timeout_ms: 5000
+          request_timeout_ms: 30000
+      sysdb:
+        type: Spanner
+        spanner:
+          emulator_enabled: true
+          host: "spanner.chroma.svc.cluster.local:9010"
+          instance_id: test-instance
+          database_id: test-database
+    work_queue:
+      enabled: true
+      storage_path: "work-queue/queue.parquet"
+      persistence:
+        time_threshold_seconds: 30
+        operation_threshold: 100
+        memory_threshold: 10000
+      use_sysdb_filtering: false
+      grpc_port: 50054
 
 rustLogService:
   replicaCount: 1

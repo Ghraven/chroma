@@ -36,45 +36,45 @@ spec:
             name: work-queue-service-config
         {{ end }}
       containers:
-        - name: work-queue-service
-          image: "{{ .Values.workQueueService.image.repository }}:{{ .Values.workQueueService.image.tag }}"
-          imagePullPolicy: IfNotPresent
-          readinessProbe:
-            periodSeconds: 1
-            failureThreshold: 30
-            grpc:
-              port: 50054
-          volumeMounts:
-            {{if .Values.workQueueService.configuration}}
-            - name: work-queue-service-config
-              mountPath: /config/
-            {{ end }}
-          ports:
-            - containerPort: 50054
-              protocol: TCP
-              name: grpc
-          env:
-            {{if .Values.workQueueService.configuration}}
-            - name: CONFIG_PATH
-              value: /config/config.yaml
-            {{ end }}
-            {{ range .Values.workQueueService.env }}
-            - name: {{ .name }}
-              value: {{ .value }}
-            {{ end }}
-            - name: CHROMA_WORK_QUEUE_SERVICE__MY_MEMBER_ID
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.name
-          {{ if .Values.workQueueService.resources }}
-          resources:
-            limits:
-              cpu: {{ .Values.workQueueService.resources.limits.cpu }}
-              memory: {{ .Values.workQueueService.resources.limits.memory }}
-            requests:
-              cpu: {{ .Values.workQueueService.resources.requests.cpu }}
-              memory: {{ .Values.workQueueService.resources.requests.memory }}
+      - name: work-queue-service
+        image: "{{ .Values.workQueueService.image.repository }}:{{ .Values.workQueueService.image.tag }}"
+        imagePullPolicy: IfNotPresent
+        readinessProbe:
+          periodSeconds: 1
+          failureThreshold: 30
+          grpc:
+            port: 50054
+        volumeMounts:
+          {{if .Values.workQueueService.configuration}}
+          - name: work-queue-service-config
+            mountPath: /config/
           {{ end }}
+        ports:
+          - containerPort: 50054
+            protocol: TCP
+            name: grpc
+        env:
+          {{if .Values.workQueueService.configuration}}
+          - name: CONFIG_PATH
+            value: /config/config.yaml
+          {{ end }}
+          {{ range .Values.workQueueService.env }}
+          - name: {{ .name }}
+            value: {{ .value }}
+          {{ end }}
+          - name: CHROMA_WORK_QUEUE_SERVICE__MY_MEMBER_ID
+            valueFrom:
+              fieldRef:
+                fieldPath: metadata.name
+        {{ if .Values.workQueueService.resources }}
+        resources:
+          limits:
+            cpu: {{ .Values.workQueueService.resources.limits.cpu }}
+            memory: {{ .Values.workQueueService.resources.limits.memory }}
+          requests:
+            cpu: {{ .Values.workQueueService.resources.requests.cpu }}
+            memory: {{ .Values.workQueueService.resources.requests.memory }}
+        {{ end }}
 
 ---
 
