@@ -55,12 +55,14 @@ compactionService:
 workQueueService:
   env:
     - name: RUST_BACKTRACE
-      value: 'value: "1"'
+      value: "1"
   resources:
     limits:
       cpu: 100m
+      memory: 512Mi
     requests:
       cpu: 100m
+      memory: 512Mi
   configuration: |
     compaction_service:
       my_port: 50051
