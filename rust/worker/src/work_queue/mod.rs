@@ -1,9 +1,9 @@
 pub(crate) mod config;
 mod state;
-mod types;
+pub mod types;
 mod work_queue_manager;
 
-pub(crate) use types::*;
+pub use types::*;
 
 // Export WorkQueueManager for tests and future integration
 pub use work_queue_manager::WorkQueueManager;

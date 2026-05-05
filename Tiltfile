@@ -123,12 +123,13 @@ if config.tilt_subcommand == "ci":
     ['./rust/', './idl/', './Cargo.toml', './Cargo.lock'],
     disable_push=True
   )
-  custom_build(
-    'work-queue-service',
-    'docker image tag work-queue-service:ci $EXPECTED_REF',
-    ['./rust/', './idl/', './Cargo.toml', './Cargo.lock'],
-    disable_push=True
-  )
+  # TODO: Add CI build for work-queue-service once CI image is available
+  # custom_build(
+  #   'work-queue-service',
+  #   'docker image tag work-queue-service:ci $EXPECTED_REF',
+  #   ['./rust/', './idl/', './Cargo.toml', './Cargo.lock'],
+  #   disable_push=True
+  # )
 else:
   docker_build(
     'compaction-service',
@@ -340,7 +341,9 @@ k8s_resource('rust-sysdb-service:deployment:chroma', resource_deps = ['k8s_setup
 k8s_resource('rust-frontend-service:deployment:chroma', resource_deps=['sysdb:deployment:chroma', 'rust-log-service:statefulset:chroma'], labels=["chroma"], port_forwards='8000:8000')
 k8s_resource('query-service:statefulset:chroma', resource_deps=['sysdb:deployment:chroma'], labels=["chroma"], port_forwards='50053:50051')
 k8s_resource('compaction-service:statefulset:chroma', resource_deps=['sysdb:deployment:chroma'], labels=["chroma"], port_forwards="50057:50051")
-k8s_resource('work-queue-service:statefulset:chroma', resource_deps=['k8s_setup', 'minio-deployment'], labels=["chroma"], port_forwards='50058:50054')
+# Skip work-queue-service in CI mode until CI image is available
+if config.tilt_subcommand != "ci":
+  k8s_resource('work-queue-service:statefulset:chroma', resource_deps=['k8s_setup', 'minio-deployment'], labels=["chroma"], port_forwards='50058:50054')
 k8s_resource('garbage-collector:statefulset:chroma', resource_deps=['k8s_setup', 'minio-deployment', 'rust-log-service:statefulset:chroma'], labels=["chroma"], port_forwards='50055:50055')
 
 # Production Chroma 2
