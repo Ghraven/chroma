@@ -42,7 +42,7 @@ spec:
         readinessProbe:
           periodSeconds: 1
           failureThreshold: 30
-          grpc:
+          tcpSocket:
             port: 50054
         {{if .Values.workQueueService.configuration}}
         volumeMounts:

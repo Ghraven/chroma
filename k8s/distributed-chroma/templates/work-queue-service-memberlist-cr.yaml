@@ -8,7 +8,7 @@ metadata:
     {{- include "distributed-chroma.labels" $ | nindent 4 }}
 spec:
   memberSelector:
-    app.kubernetes.io/component: work-queue-service
+    app: work-queue-service
   memberLabel: pod_ip
 
 ---

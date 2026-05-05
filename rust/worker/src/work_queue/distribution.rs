@@ -1,24 +1,20 @@
+use chroma_config::assignment::assignment_policy::{
+    AssignmentPolicy, RendezvousHashingAssignmentPolicy,
+};
 use chroma_memberlist::memberlist_provider::Member;
 use chroma_types::{AttachedFunctionUuid, CollectionUuid};
-use rendezvous_hash::{DefaultNodeHasher, RendezvousNodes};
-use std::collections::HashMap;
 
 pub struct WorkDistributor {
-    nodes: RendezvousNodes<DefaultNodeHasher>,
-    member_map: HashMap<String, Member>,
+    assignment_policy: Box<dyn AssignmentPolicy>,
 }
 
 impl WorkDistributor {
     pub fn new(members: Vec<Member>) -> Self {
-        let mut nodes = RendezvousNodes::default();
-        let mut member_map = HashMap::new();
+        let mut assignment_policy = Box::new(RendezvousHashingAssignmentPolicy::default());
+        let member_ids: Vec<String> = members.iter().map(|m| m.member_id.clone()).collect();
+        assignment_policy.set_members(member_ids);
 
-        for member in members {
-            nodes.insert(member.id.to_string());
-            member_map.insert(member.id.to_string(), member);
-        }
-
-        Self { nodes, member_map }
+        Self { assignment_policy }
     }
 
     pub fn is_my_work(
@@ -28,9 +24,11 @@ impl WorkDistributor {
         my_shard_id: &str,
     ) -> bool {
         let key = format!("{}-{}", fn_id, input_coll_id);
-        match self.nodes.calc_candidates(&key).first() {
-            Some(assigned_node) => assigned_node == my_shard_id,
-            None => false,
+
+        // Use the same rendezvous hashing as compaction service
+        match self.assignment_policy.assign_one(&key) {
+            Ok(assigned_member) => assigned_member == my_shard_id,
+            Err(_) => false,
         }
     }
 }
