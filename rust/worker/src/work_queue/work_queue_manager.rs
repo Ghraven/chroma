@@ -1,11 +1,9 @@
-// V1: WorkDistributor import commented out
-// use crate::work_queue::distribution::WorkDistributor;
+use crate::work_queue::distribution::WorkDistributor;
 use crate::work_queue::state::QueueState;
 use crate::work_queue::types::{FinishResult, WorkQueueError, WorkQueueRecord};
 use async_trait::async_trait;
 use chroma_error::ChromaError;
-// V1: Memberlist import commented out
-// use chroma_memberlist::memberlist_provider::Memberlist;
+use chroma_memberlist::memberlist_provider::Memberlist;
 use chroma_storage::{ETag, GetOptions, PutMode, PutOptions, Storage};
 use chroma_system::{Component, ComponentContext, ComponentRuntime, Handler};
 use chroma_types::{AttachedFunctionUuid, CollectionUuid};
@@ -49,7 +47,8 @@ pub struct WorkQueueManager {
     config: crate::work_queue::config::WorkQueueConfig,
     last_persist: Instant,
     operations_since_persist: u64,
-    // V1: Removed distributor and my_shard_id - not needed for single instance
+    distributor: Option<WorkDistributor>,
+    my_shard_id: String,
 }
 
 impl std::fmt::Debug for WorkQueueManager {
@@ -57,6 +56,7 @@ impl std::fmt::Debug for WorkQueueManager {
         f.debug_struct("WorkQueueManager")
             .field("state", &self.state)
             .field("storage_path", &self.storage_path)
+            .field("my_shard_id", &self.my_shard_id)
             .finish()
     }
 }
@@ -65,7 +65,7 @@ impl WorkQueueManager {
     pub fn new(
         storage: Storage,
         config: crate::work_queue::config::WorkQueueConfig,
-        _my_shard_id: String, // V1: Keep parameter for API compatibility but don't use it
+        my_shard_id: String,
     ) -> Self {
         Self {
             state: QueueState::new(),
@@ -75,13 +75,14 @@ impl WorkQueueManager {
             config,
             last_persist: Instant::now(),
             operations_since_persist: 0,
+            distributor: None,
+            my_shard_id,
         }
     }
 
-    // V1: Memberlist methods commented out
-    // pub fn set_memberlist(&mut self, members: Vec<chroma_memberlist::memberlist_provider::Member>) {
-    //     self.distributor = Some(WorkDistributor::new(members));
-    // }
+    pub fn set_memberlist(&mut self, members: Vec<chroma_memberlist::memberlist_provider::Member>) {
+        self.distributor = Some(WorkDistributor::new(members));
+    }
 
     async fn load_state(&mut self) -> Result<(), WorkQueueError> {
         match self
@@ -348,14 +349,26 @@ impl Handler<GetWorkMessage> for WorkQueueManager {
     type Result = ();
 
     async fn handle(&mut self, msg: GetWorkMessage, _ctx: &ComponentContext<WorkQueueManager>) {
-        // V1: Ignore shard_id and return all pending work
-        let items: Vec<_> = self
-            .state
-            .pending_work
-            .iter()
-            .take(msg.limit * 2)
-            .cloned()
-            .collect();
+        // Filter items by shard using rendezvous hashing if distributor is available
+        let items: Vec<_> = if let Some(ref distributor) = self.distributor {
+            self.state
+                .pending_work
+                .iter()
+                .filter(|record| {
+                    distributor.is_my_work(&record.fn_id, &record.input_coll_id, &msg.shard_id)
+                })
+                .take(msg.limit * 2)
+                .cloned()
+                .collect()
+        } else {
+            // No distributor available, return all items (v1 behavior)
+            self.state
+                .pending_work
+                .iter()
+                .take(msg.limit * 2)
+                .cloned()
+                .collect()
+        };
 
         // STUB: Check invocations done
         if self.config.use_sysdb_filtering {
@@ -393,13 +406,12 @@ impl Handler<PeriodicPersistMessage> for WorkQueueManager {
     }
 }
 
-// V1: Memberlist handler commented out - not needed for single-instance work queue
-// #[async_trait]
-// impl Handler<Memberlist> for WorkQueueManager {
-//     type Result = ();
+#[async_trait]
+impl Handler<Memberlist> for WorkQueueManager {
+    type Result = ();
 
-//     async fn handle(&mut self, message: Memberlist, _ctx: &ComponentContext<WorkQueueManager>) {
-//         info!("Received memberlist update with {} members", message.len());
-//         self.set_memberlist(message);
-//     }
-// }
+    async fn handle(&mut self, message: Memberlist, _ctx: &ComponentContext<WorkQueueManager>) {
+        info!("Received memberlist update with {} members", message.len());
+        self.set_memberlist(message);
+    }
+}

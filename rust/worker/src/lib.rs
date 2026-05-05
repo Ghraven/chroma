@@ -167,8 +167,8 @@ pub async fn compaction_service_entrypoint() {
 
         let work_queue_handle = system.start_component(work_queue_manager);
 
-        // V1: Work queue doesn't need memberlist updates
-        // memberlist.subscribe(work_queue_handle.receiver());
+        // Subscribe work queue to memberlist updates for distributed operation
+        memberlist.subscribe(work_queue_handle.receiver());
 
         Some(work_queue_handle)
     } else {

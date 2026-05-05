@@ -3,6 +3,9 @@ use worker::work_queue::work_queue_server::WorkQueueServer;
 use worker::work_queue::WorkQueueManager;
 
 use chroma_config::{registry::Registry, Configurable};
+use chroma_memberlist::memberlist_provider::{
+    CustomResourceMemberlistProvider, MemberlistProvider,
+};
 use chroma_storage::Storage;
 use chroma_system::System;
 use tonic::transport::Server;
@@ -41,6 +44,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let system = System::new();
 
+    // Create memberlist provider
+    let mut memberlist = match CustomResourceMemberlistProvider::try_from_config(
+        &config.memberlist_provider,
+        &registry,
+    )
+    .await
+    {
+        Ok(memberlist) => memberlist,
+        Err(err) => {
+            println!("Failed to create memberlist component: {:?}", err);
+            return Err(err.into());
+        }
+    };
+
     // Create storage
     let storage = match Storage::try_from_config(&config.storage, &registry).await {
         Ok(storage) => storage,
@@ -50,14 +67,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    // Create work queue manager without member_id for v1
+    // Create work queue manager
     let work_queue_manager = WorkQueueManager::new(
         storage,
         work_queue_config.clone(),
-        "work-queue-service-0".to_string(), // Simple static ID for v1
+        config.my_member_id.clone(),
     );
 
     let mut work_queue_handle = system.start_component(work_queue_manager);
+
+    // Subscribe to memberlist updates
+    memberlist.subscribe(work_queue_handle.receiver());
+
+    let mut memberlist_handle = system.start_component(memberlist);
 
     // Start gRPC server
     let work_queue_server = WorkQueueServer::new(work_queue_handle.clone());
@@ -79,6 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Shutting down work queue service");
 
     // Stop components
+    memberlist_handle.stop();
     work_queue_handle.stop();
 
     server_handle.abort();

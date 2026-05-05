@@ -1,0 +1,123 @@
+{{- if .Values.workQueueService.configuration }}
+apiVersion: chroma.cluster/v1alpha1
+kind: MemberList
+metadata:
+  name: work-queue-service-memberlist
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "distributed-chroma.labels" $ | nindent 4 }}
+spec:
+  memberSelector:
+    app.kubernetes.io/component: work-queue-service
+  memberLabel: pod_ip
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: work-queue-service-memberlist-readerwriter
+  namespace: {{ $.Release.Namespace }}
+rules:
+- apiGroups:
+  - "chroma.cluster"
+  resources:
+  - memberlists
+  verbs:
+  - get
+  - list
+  - watch
+  - update
+  - patch
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: work-queue-service-work-queue-service-memberlist-binding
+  namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: work-queue-service-memberlist-readerwriter
+subjects:
+- kind: ServiceAccount
+  name: work-queue-service-serviceaccount
+  namespace: {{ $.Release.Namespace }}
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sysdb-work-queue-service-memberlist-binding
+  namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: work-queue-service-memberlist-readerwriter
+subjects:
+- kind: ServiceAccount
+  name: sysdb-serviceaccount
+  namespace: {{ $.Release.Namespace }}
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: work-queue-service-memberlist-readerwriter-binding
+  namespace: {{ $.Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: work-queue-service-memberlist-readerwriter
+subjects:
+- kind: ServiceAccount
+  name: work-queue-service-serviceaccount
+  namespace: {{ $.Release.Namespace }}
+
+---
+{{- if .Values.multipleNamespace.enabled }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: work-queue-service-work-queue-service-memberlist-binding
+  namespace: {{ .Values.multipleNamespace.customNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: work-queue-service-memberlist-readerwriter
+subjects:
+- kind: ServiceAccount
+  name: work-queue-service-serviceaccount
+  namespace: {{ .Values.multipleNamespace.customNamespace }}
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sysdb-work-queue-service-memberlist-binding
+  namespace: {{ .Values.multipleNamespace.customNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: work-queue-service-memberlist-readerwriter
+subjects:
+- kind: ServiceAccount
+  name: sysdb-serviceaccount
+  namespace: {{ .Values.multipleNamespace.customNamespace }}
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: work-queue-service-memberlist-readerwriter-binding
+  namespace: {{ .Values.multipleNamespace.customNamespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: work-queue-service-memberlist-readerwriter
+subjects:
+- kind: ServiceAccount
+  name: work-queue-service-serviceaccount
+  namespace: {{ .Values.multipleNamespace.customNamespace }}
+{{- end }}
+{{- end }}

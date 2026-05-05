@@ -71,6 +71,13 @@ workQueueService:
         - crate_name: "worker"
           filter_level: "trace"
       my_port: 50051
+      my_member_id: work-queue-service-0
+      memberlist_provider:
+        custom_resource:
+          kube_namespace: "chroma"
+          memberlist_name: "work-queue-service-memberlist"
+      dispatcher:
+        num_worker_threads: 1
       storage:
         admission_controlled_s3:
           s3_config:
