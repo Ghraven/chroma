@@ -60,7 +60,7 @@ spec:
         {{ end }}
         {{ range .Values.workQueueService.env }}
         - name: {{ .name }}
-          value: {{ .value }}
+          value: "{{ .value }}"
         {{ end }}
         - name: CHROMA_WORK_QUEUE_SERVICE__MY_MEMBER_ID
           valueFrom:
