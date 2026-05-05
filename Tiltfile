@@ -386,6 +386,7 @@ groups = {
     'rust-frontend-service:deployment:chroma',
     'query-service:statefulset:chroma',
     'compaction-service:statefulset:chroma',
+    'work-queue-service:statefulset:chroma',
     'garbage-collector:statefulset:chroma',
     'jaeger',
     'grafana',
