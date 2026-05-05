@@ -74,9 +74,6 @@ spec:
             - containerPort: 6060
               protocol: TCP
               name: pprof
-            - containerPort: 50054
-              protocol: TCP
-              name: work-queue
           env:
             {{if .Values.compactionService.configuration}}
             - name: CONFIG_PATH
@@ -147,22 +144,5 @@ subjects:
 - kind: ServiceAccount
   name: compaction-service-serviceaccount
   namespace: {{ .Values.namespace }}
-
----
-
-apiVersion: v1
-kind: Service
-metadata:
-  name: work-queue-service
-  namespace: {{ .Values.namespace }}
-spec:
-  type: ClusterIP
-  selector:
-    app: compaction-service
-  ports:
-    - name: grpc
-      protocol: TCP
-      port: 50054
-      targetPort: 50054
 
 ---
