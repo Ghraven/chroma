@@ -136,14 +136,14 @@ else:
     '.',
     only=["rust/", "idl/", "Cargo.toml", "Cargo.lock"],
     dockerfile='./rust/Dockerfile',
-    target='compaction-service',
+    target='compaction_service',
   )
   docker_build(
     'work-queue-service',
     '.',
     only=["rust/", "idl/", "Cargo.toml", "Cargo.lock"],
     dockerfile='./rust/Dockerfile',
-    target='work-queue-service',
+    target='work_queue_service',
   )
 
 if config.tilt_subcommand == "ci":

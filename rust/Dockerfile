@@ -116,7 +116,7 @@ FROM runner AS compaction_service
 COPY --from=builder /chroma/compaction_service .
 ENTRYPOINT [ "sh", "-c", "ulimit -c 0 && exec ./compaction_service" ]
 
-FROM runner AS work-queue-service
+FROM runner AS work_queue_service
 COPY --from=builder /chroma/work_queue_service .
 ENTRYPOINT [ "sh", "-c", "ulimit -c 0 && exec ./work_queue_service" ]
 
