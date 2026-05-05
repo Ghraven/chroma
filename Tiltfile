@@ -341,9 +341,7 @@ k8s_resource('rust-sysdb-service:deployment:chroma', resource_deps = ['k8s_setup
 k8s_resource('rust-frontend-service:deployment:chroma', resource_deps=['sysdb:deployment:chroma', 'rust-log-service:statefulset:chroma'], labels=["chroma"], port_forwards='8000:8000')
 k8s_resource('query-service:statefulset:chroma', resource_deps=['sysdb:deployment:chroma'], labels=["chroma"], port_forwards='50053:50051')
 k8s_resource('compaction-service:statefulset:chroma', resource_deps=['sysdb:deployment:chroma'], labels=["chroma"], port_forwards="50057:50051")
-# Skip work-queue-service in CI mode until CI image is available
-if config.tilt_subcommand != "ci":
-  k8s_resource('work-queue-service:statefulset:chroma', resource_deps=['k8s_setup', 'minio-deployment'], labels=["chroma"], port_forwards='50058:50054')
+k8s_resource('work-queue-service:statefulset:chroma', resource_deps=['k8s_setup', 'minio-deployment', 'spanner-deployment'], labels=["chroma"], port_forwards='50058:50054')
 k8s_resource('garbage-collector:statefulset:chroma', resource_deps=['k8s_setup', 'minio-deployment', 'rust-log-service:statefulset:chroma'], labels=["chroma"], port_forwards='50055:50055')
 
 # Production Chroma 2
@@ -383,6 +381,8 @@ groups = {
     'sysdb-migration-latest:job:chroma',
     'rust-log-service:statefulset:chroma',
     'sysdb:deployment:chroma',
+    'rust-sysdb-migration-latest',
+    'rust-sysdb-service:deployment:chroma',
     'rust-frontend-service:deployment:chroma',
     'query-service:statefulset:chroma',
     'compaction-service:statefulset:chroma',
@@ -393,21 +393,19 @@ groups = {
     'prometheus',
     'otel-collector',
     'minio-deployment',
+    'spanner-deployment',
   ],
   'multi_region': [
     'k8s_setup2',
     'postgres:deployment:chroma2',
     'sysdb-migration-latest:job:chroma2',
-    'rust-sysdb-migration-latest',
     'rust-log-service:statefulset:chroma2',
     'sysdb:deployment:chroma2',
-    'rust-sysdb-service:deployment:chroma',
     'rust-sysdb-service:deployment:chroma2',
     'rust-frontend-service:deployment:chroma2',
     'query-service:statefulset:chroma2',
     'compaction-service:statefulset:chroma2',
     'garbage-collector:statefulset:chroma2',
-    'spanner-deployment',
   ],
 }
 
